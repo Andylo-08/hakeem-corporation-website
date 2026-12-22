@@ -1,0 +1,6 @@
+{
+  "name": "Hakeem Corporation SARL",
+  "description": "Site corporate officiel de Hakeem Corporation SARL et de L'École des Bâtisseurs : formations professionnelles pratiques au Niger, catalogue complet de 19 programmes avec tarifs et durées, et services spécialisés.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "WaitlistEntry": {
+      "title": "WaitlistEntry",
+      "description": "Demande d'inscription à la liste d'intérêt pour le futur lancement de L'École des Bâtisseurs.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nom et prénom de la personne intéressée."
+        },
+        "whatsapp": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 25,
+          "pattern": "^[+0-9][0-9\\s().\\-]{6,24}$",
+          "description": "Numéro WhatsApp permettant le recontact lors du lancement."
+        },
+        "domain": {
+          "type": "string",
+          "enum": [
+            "Hôtellerie et restauration",
+            "Informatique et maintenance",
+            "Électricité bâtiment",
+            "Couture et stylisme",
+            "Esthétique et coiffure",
+            "Graphisme",
+            "Langues",
+            "Autres domaines"
+          ],
+          "description": "Domaine de formation souhaité."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Message facultatif laissé par le visiteur."
+        },
+        "consent": {
+          "type": "boolean",
+          "description": "Consentement explicite pour être contacté au sujet du lancement."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["nouveau", "contacte", "archive"],
+          "description": "Statut de suivi administrateur."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (request.time)."
+        }
+      },
+      "required": ["fullName", "whatsapp", "domain", "consent", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Rôle administrateur attribué côté serveur/console uniquement pour la consultation de la liste d'intérêt.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Adresse e-mail vérifiée de l'administrateur."
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/batisseurs_waitlist/{entryId}": {
+      "schema": { "$ref": "#/entities/WaitlistEntry" },
+      "description": "Liste d'intérêt publique en écriture seule (création validée) et accessible en lecture/suivi uniquement par les administrateurs."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Table de contrôle RBAC administrateur en lecture personnelle uniquement (aucune écriture client)."
+    }
+  }
+}

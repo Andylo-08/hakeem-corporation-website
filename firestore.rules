@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Filet de sécurité global (refus par défaut)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitives de validation et d'identité
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'abdoulkarimmahamannasser@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isAllowedDomain(domain) {
+      return domain is string && domain in [
+        'Hôtellerie et restauration',
+        'Informatique et maintenance',
+        'Électricité bâtiment',
+        'Couture et stylisme',
+        'Esthétique et coiffure',
+        'Graphisme',
+        'Langues',
+        'Autres domaines'
+      ];
+    }
+
+    function isAllowedStatus(status) {
+      return status is string && status in ['nouveau', 'contacte', 'archive'];
+    }
+
+    function isValidWaitlistEntry(data) {
+      return data.keys().hasAll(['fullName', 'whatsapp', 'domain', 'consent', 'status', 'createdAt'])
+        && data.keys().hasOnly(['fullName', 'whatsapp', 'domain', 'message', 'consent', 'status', 'createdAt'])
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.whatsapp is string
+        && data.whatsapp.size() >= 7
+        && data.whatsapp.size() <= 25
+        && data.whatsapp.matches('^[+0-9][0-9\\s().\\-]{6,24}$')
+        && isAllowedDomain(data.domain)
+        && (!('message' in data) || (data.message is string && data.message.size() <= 1000))
+        && data.consent is bool
+        && data.consent == true
+        && isAllowedStatus(data.status)
+        && data.createdAt is timestamp;
+    }
+
+    // 3. Collection liste d'intérêt — L'École des Bâtisseurs (PII strictement protégée)
+    match /batisseurs_waitlist/{entryId} {
+      // Création publique validée (sans auth requise pour les visiteurs du site)
+      allow create: if isValidId(entryId)
+        && isValidWaitlistEntry(incoming())
+        && incoming().status == 'nouveau'
+        && incoming().createdAt == request.time;
+
+      // Lecture individuelle et listage réservés exclusivement aux administrateurs vérifiés
+      allow get: if isAdmin() && isValidId(entryId);
+      allow list: if isAdmin() && existing().consent == true;
+
+      // Mise à jour réservée à l'administrateur : seul le statut de suivi est modifiable
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidWaitlistEntry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().fullName == existing().fullName
+        && incoming().whatsapp == existing().whatsapp
+        && incoming().domain == existing().domain
+        && incoming().consent == existing().consent
+        && (('message' in incoming()) == ('message' in existing()))
+        && (!('message' in incoming()) || incoming().message == existing().message)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      // Suppression réservée à l'administrateur
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    // 4. Table RBAC administrateurs (aucune écriture depuis le client)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
